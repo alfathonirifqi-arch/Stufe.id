@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Stufe.id — Atur Tugas/PR, Jadwal</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  :root{
+    --primary:#0d6efd;
+    --header-bg:#1761a8;
+    --card-bg:#fff;
+    --page-bg:#eef3f8;
+    --text:#0b2540;
+  }
+  [data-theme="dark"]{
+    --header-bg:#093b63;
+    --card-bg:#12212a;
+    --page-bg:#071217;
+    --text:#e6f7ff;
+  }
+  *{box-sizing:border-box}
+  body{background:var(--page-bg);font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;margin:0;color:var(--text)}
+
+  /* Header (sticky) */
+  .app-header{
+    background:var(--header-bg);
+    color:#fff;
+    padding:8px 18px;
+    display:flex;
+    align-items:center;
+    gap:12px;
+    min-height:64px;
+    box-shadow: 0 2px 0 rgba(0,0,0,0.06);
+    position:sticky;
+    top:0;
+    z-index:30;
+  }
+  .header-left{display:flex;align-items:center;gap:10px;}
+  .header-right{display:flex;align-items:center;gap:8px;margin-left:auto}
+  .app-header .logo-sm{width:44px;height:44px;background:var(--card-bg);border-radius:8px;display:flex;align-items:center;justify-content:center;padding:6px;box-shadow:0 6px 12px rgba(0,0,0,0.06)}
+  .app-header .logo-sm img{max-width:100%;max-height:100%;object-fit:contain}
+  .app-header .title{position:absolute;left:50%;transform:translateX(-50%);font-weight:700;font-size:17px;text-align:center;letter-spacing:0.2px}
+  .app-header .meta{color:#e6f2ff;font-size:12px;text-align:right;display:flex;flex-direction:column;align-items:flex-end;margin-right:8px}
+  .btn-header{background:transparent;border:1px solid rgba(255,255,255,0.18);color:#fff;padding:6px 10px;border-radius:8px;font-size:13px;display:flex;gap:8px;align-items:center}
+  .btn-header:hover{background:rgba(255,255,255,0.04)}
+
+  /* Main layout */
+  .main-container{padding:14px 18px 18px 18px;margin-top:6px}
+  .grid-layout{display:grid;grid-template-columns:300px 1fr 340px;gap:18px;align-items:start}
+  .card{border-radius:10px;box-shadow:0 6px 18px rgba(20,40,80,0.04);background:var(--card-bg);color:var(--text)}
+
+/* Schedule board */
+  .schedule-board{padding:14px;border-radius:10px;border:1px solid rgba(0,0,0,0.04);overflow:hidden}
+  .h-scroll{overflow-x:auto;overflow-y:hidden;padding-bottom:10px;-webkit-overflow-scrolling:touch;width:100%;}
+  .days-row{ display:inline-flex; gap:18px; align-items:flex-start; }
+  .day{min-width:150px;flex:0 0 150px;display:flex;flex-direction:column;gap:8px;}
+  .day-head{text-align:center;font-weight:600;padding-bottom:6px;color:var(--text);}
+  .day-body { min-height:160px; }
+  .slot{background:rgba(255,255,255,0.03);border-radius:10px;padding:10px 12px;border:1px solid rgba(0,0,0,0.04);display:block;max-width:100%;margin-bottom:8px;}
+  .slot .mapel{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .slot .jam{font-size:12px;color:var(--text);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+  .tugas-item{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:8px;background:var(--card-bg);border:1px solid rgba(0,0,0,0.04);margin-bottom:8px}
+
+  .progress-card{border-radius:10px;padding:12px; box-sizing:border-box;}
+  .progress-legend{display:flex;gap:12px;align-items:center;justify-content:center;margin-bottom:6px}
+  .legend-item{display:flex;align-items:center;gap:8px;font-size:13px}
+  .legend-dot{width:14px;height:10px;border-radius:3px;display:inline-block}
+  .pie-wrap{display:flex;justify-content:center;align-items:center;padding:6px}
+  .pie-container{width:220px;height:220px}
+  .bar-wrap{padding:6px}
+  .caption{font-size:13px;color:var(--text);margin-top:8px;text-align:left}
+
+  label{white-space:nowrap}
+  input, select{white-space:normal}
+
+  .right-column{display:flex;flex-direction:column;gap:12px;align-items:stretch}
+  .card.mb-3{margin-top:0}
+
+  @media (max-width:1200px){.grid-layout{grid-template-columns:260px 1fr 320px}.pie-container{width:180px;height:180px} .day{min-width:140px;flex:0 0 140px}}
+  @media (max-width:900px){.grid-layout{grid-template-columns:1fr} .app-header .title{text-align:left;padding-left:8px} .pie-container{width:160px;height:160px} .day{min-width:120px;flex:0 0 120px} .app-header .title{position:static;transform:none;margin-left:8px}}
+
+  .app-header + .main-container{margin-top: -6px; }
+  .right-column .progress-card { display:flex; flex-direction:column; justify-content:flex-start; }
+  .grid-layout > div:nth-child(2){ min-width:0; }
+
+  /* smaller logo controls */
+  .logo-settings{max-width:520px;margin:18px auto;border-radius:10px;padding:10px;background:var(--card-bg);border:1px solid rgba(0,0,0,0.04);display:flex;gap:10px;align-items:center;justify-content:space-between}
+  .logo-settings .preview{width:40px;height:40px;border-radius:8px;background:var(--card-bg);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 12px rgba(0,0,0,0.04)}
+  .logo-settings .controls{flex:1;display:flex;gap:8px;align-items:center}
+  .logo-settings input[type=file]{max-width:140px;padding:4px}
+  .note-small{font-size:12px;color:var(--text)}
+
+  /* footer */
+  footer{margin-top:20px;padding:12px 18px;text-align:center;color:#6b7280;font-size:13px}
+</style>
+</head>
+<body data-theme="">
+
+<header class="app-header">
+  <div class="header-left">
+    <div class="logo-sm" style="margin-right:10px;">
+      <img id="logoKiri" src="Logo_Sman_1_Bangkalan.png" alt="Logo SMAN 1">
+    </div>
+    <div class="meta" style="margin-right:6px">SMAN 1 BANGKALAN • FESTIKA JATIM</div>
+  </div>
+
+  <div class="title">Stufe.id — Atur Tugas / PR, Jadwal</div>
+
+  <div class="header-right" aria-hidden="false">
+    <!-- Print button -->
+    <button id="btnPrint" class="btn-header" title="Cetak jadwal & tugas">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6 9V3h12v6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 14h12v7H6z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Cetak
+    </button>
+
+    <!-- Theme toggle -->
+    <button id="btnTheme" class="btn-header" title="Toggle dark mode">🌗</button>
+
+    <!-- Right logo (small) -->
+    <div class="logo-sm"><img id="logoKanan" src="Logo Festika Jatim.png" alt="Logo Festika"></div>
+  </div>
+</header>
+
+<main class="main-container">
+  <div class="grid-layout">
+
+    <!-- LEFT: keep export/import here -->
+    <div class="left-panel">
+      <div class="card p-3 mb-3">
+        <h6 class="mb-3">Input Jadwal Mingguan</h6>
+        <div class="mb-2">
+          <label class="form-label">Hari</label>
+          <select id="hariInput" class="form-select">
+            <option>Senin</option><option>Selasa</option><option>Rabu</option><option>Kamis</option><option>Jumat</option><option>Sabtu</option><option>Minggu</option>
+          </select>
+        </div>
+        <div class="mb-2">
+          <label class="form-label">Jam (contoh: 07:00 - 08:30)</label>
+          <input id="jamInput" class="form-control" placeholder="07:00 - 08:30" />
+        </div>
+        <div class="mb-2">
+          <label class="form-label">Mata Pelajaran</label>
+          <input id="mapelJadwal" class="form-control" placeholder="Matematika" />
+        </div>
+        <div class="mb-2 form-check">
+          <input id="autoSortToggle" class="form-check-input" type="checkbox" checked>
+          <label class="form-check-label" for="autoSortToggle">Auto-sort jadwal berdasarkan jam</label>
+        </div>
+        <div class="d-flex gap-2">
+          <button class="btn btn-primary w-100" id="btnTambahJadwal">Tambah Jadwal</button>
+          <button class="btn btn-outline-secondary" id="btnBersihkanJadwal">Bersihkan</button>
+        </div>
+      </div>
+
+      <div class="card p-3 mb-3">
+        <h6 class="mb-3">Input Tugas / PR</h6>
+        <div class="mb-2">
+          <label class="form-label">Mata Pelajaran</label>
+          <input id="mapelInput" class="form-control" placeholder="Fisika" />
+        </div>
+        <div class="mb-2">
+          <label class="form-label">Level Kesulitan</label>
+          <select id="levelInput" class="form-select">
+            <option value="1">Ringan</option><option value="3" selected>Sedang</option><option value="5">Sulit</option>
+          </select>
+        </div>
+        <div class="mb-2">
+          <label class="form-label">Deadline</label>
+          <input id="deadlineInput" type="date" class="form-control" />
+        </div>
+        <div class="mb-2">
+          <label class="form-label">Estimasi Waktu (jam)</label>
+          <input id="estimasiInput" type="number" class="form-control" min="0" placeholder="2" />
+        </div>
+        <div class="d-flex gap-2">
+          <button class="btn btn-success w-100" id="btnTambahTugas">Tambah Tugas</button>
+          <button class="btn btn-outline-secondary" id="btnBersihkanTugas">Bersihkan</button>
+        </div>
+      </div>
+
+      <div class="card p-3">
+        <h6 class="mb-2">Ekspor / Impor Data</h6>
+        <div class="d-flex gap-2" style="align-items:center">
+          <button id="btnExportLeft" class="btn btn-primary">Ekspor</button>
+          <label class="btn btn-outline-secondary mb-0" for="importFileLeft" style="cursor:pointer">Impor</label>
+          <input id="importFileLeft" type="file" accept="application/json" style="display:none">
+        </div>
+        <div class="mt-2"><small class="text-muted">Gunakan fitur ini untuk backup atau memulihkan data (.json).</small></div>
+      </div>
+    </div>
+
+    <!-- CENTER -->
+    <div>
+      <div class="card schedule-board mb-3">
+        <h6>Jadwal Pelajaran Mingguan</h6>
+        <div class="h-scroll" style="margin-top:14px;">
+          <div class="days-row" id="daysRowCustom">
+            <div class="day" id="wrap-senin"><div class="day-head">Senin</div><div class="day-body"><div id="list-senin"></div></div></div>
+            <div class="day" id="wrap-selasa"><div class="day-head">Selasa</div><div class="day-body"><div id="list-selasa"></div></div></div>
+            <div class="day" id="wrap-rabu"><div class="day-head">Rabu</div><div class="day-body"><div id="list-rabu"></div></div></div>
+            <div class="day" id="wrap-kamis"><div class="day-head">Kamis</div><div class="day-body"><div id="list-kamis"></div></div></div>
+            <div class="day" id="wrap-jumat"><div class="day-head">Jumat</div><div class="day-body"><div id="list-jumat"></div></div></div>
+            <div class="day" id="wrap-sabtu"><div class="day-head">Sabtu</div><div class="day-body"><div id="list-sabtu"></div></div></div>
+            <div class="day" id="wrap-minggu"><div class="day-head">Minggu</div><div class="day-body"><div id="list-minggu"></div></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card p-3">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h6 class="mb-0">Daftar Tugas / PR</h6>
+          <div class="search-box">
+            <input id="searchTugas" class="form-control form-control-sm" placeholder="Cari tugas (mapel)..." style="width:220px">
+            <button id="clearSearch" class="btn btn-outline-secondary btn-sm">Clear</button>
+          </div>
+        </div>
+        <div id="tugasOutput" class="mt-2"></div>
+      </div>
+    </div>
+
+    <!-- RIGHT -->
+    <div class="right-column">
+      <div class="card mb-3 progress-card" style="padding:14px;border:1px solid rgba(0,0,0,0.04)">
+        <h6 class="mb-2" style="font-weight:600">Dashboard Progress</h6>
+        <div class="progress-legend" id="progressLegend" style="justify-content:flex-start;padding:8px 12px;border-radius:8px;background:transparent;margin-bottom:8px"></div>
+        <div class="pie-wrap" style="padding-top:6px;padding-bottom:6px">
+          <div class="pie-container" style="width:200px;height:200px;margin:0 auto;background:var(--card-bg);border-radius:120px;display:flex;align-items:center;justify-content:center;">
+            <canvas id="chartTugasPie"></canvas>
+          </div>
+        </div>
+        <div class="bar-wrap" style="padding-top:6px">
+          <div style="padding:6px 12px;background:transparent;border-radius:8px;margin-bottom:8px">
+            <canvas id="chartJamBar" height="60"></canvas>
+          </div>
+          <div class="bar-legend" id="barLegend" style="display:flex;justify-content:center;margin-top:6px"></div>
+          <div class="caption">Statistik dihitung dari estimasi tugas yang ditandai selesai.</div>
+        </div>
+      </div>
+
+      <div class="card p-3 mt-3">
+        <h6 class="mb-2">Auto Study Plan</h6>
+        <div class="small-controls mb-2">
+          <button id="btnSimpanRencana" class="btn btn-primary">Simpan Rencana</button>
+          <button id="btnBersihkanRencana" class="btn btn-outline-secondary">Bersihkan Rencana</button>
+        </div>
+        <div id="studyPlan" style="min-height:70px;font-size:13px"></div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<!-- Logo upload settings (smaller) -->
+<div class="logo-settings">
+  <div class="preview"><img id="previewLeft" src="Logo_Sman_1_Bangkalan.png" alt="L" style="max-width:36px;max-height:36px;border-radius:8px"></div>
+  <div class="controls">
+    <div style="display:flex;flex-direction:column">
+      <label class="form-label mb-0" style="font-size:13px">Logo Kiri</label>
+      <input type="file" accept="image/*" id="logoKiriInput" class="form-control">
+    </div>
+    <div style="display:flex;flex-direction:column">
+      <label class="form-label mb-0" style="font-size:13px">Logo Kanan</label>
+      <input type="file" accept="image/*" id="logoKananInput" class="form-control">
+    </div>
+  </div>
+  <div style="text-align:right">
+    <div class="note-small">Unggah gambar untuk mengganti logo header. Gambar disimpan pada browser (localStorage).</div>
+  </div>
+</div>
+
+<!-- Import confirmation modal (hidden) -->
+<div id="confirmModal" style="display:none;position:fixed;left:0;top:0;width:100%;height:100%;background:rgba(0,0,0,0.5);z-index:60;align-items:center;justify-content:center">
+  <div style="background:var(--card-bg);padding:18px;border-radius:10px;max-width:520px;width:94%;box-shadow:0 6px 18px rgba(0,0,0,0.2)">
+    <h5>Konfirmasi Impor</h5>
+    <p style="margin-top:6px">File yang Anda impor akan <strong>mengganti</strong> data saat ini (jadwal, tugas, pengaturan logo). Apakah Anda yakin ingin melanjutkan?</p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+      <button id="cancelImport" class="btn btn-outline-secondary">Batal</button>
+      <button id="confirmImport" class="btn btn-primary">Ya, impor</button>
+    </div>
+  </div>
+</div>
+
+<footer>© 2025 Stufe.id. All copyright rights reserved.</footer>
+
+<div id="motivasi"></div>
+
+<script>
+// ===== storage & models =====
+let jadwal = JSON.parse(localStorage.getItem('jadwal')) || [];
+let tugas = JSON.parse(localStorage.getItem('tugas')) || [];
+
+function save(){ localStorage.setItem('jadwal', JSON.stringify(jadwal)); localStorage.setItem('tugas', JSON.stringify(tugas)); }
+
+// helpers
+function parseStartHour(jamText){
+  const m = String(jamText).match(/(\d{1,2}):(\d{2})/);
+  if(!m) return 9999;
+  const hh = parseInt(m[1],10), mm = parseInt(m[2],10);
+  return hh*60 + mm;
+}
+
+// ===== jadwal =====
+$('#btnTambahJadwal').on('click', ()=>{
+  const hari = $('#hariInput').val();
+  const jam = $('#jamInput').val().trim();
+  const mapel = $('#mapelJadwal').val().trim() || '—';
+  if(!jam){ alert('Masukkan jam pelajaran'); return; }
+  jadwal.push({hari,jam,mapel,added:Date.now()});
+  if($('#autoSortToggle').is(':checked')){
+    const order = {Senin:1,Selasa:2,Rabu:3,Kamis:4,Jumat:5,Sabtu:6,Minggu:7};
+    jadwal.sort((a,b)=>{
+      if(order[a.hari] !== order[b.hari]) return order[a.hari]-order[b.hari];
+      return parseStartHour(a.jam) - parseStartHour(b.jam);
+    });
+  }
+  save(); renderJadwal();
+});
+$('#btnBersihkanJadwal').on('click', ()=>{ if(confirm('Bersihkan semua jadwal?')){ jadwal=[]; save(); renderJadwal(); }});
+
+function renderJadwal(){
+  const days = {Senin:'list-senin',Selasa:'list-selasa',Rabu:'list-rabu',Kamis:'list-kamis',Jumat:'list-jumat',Sabtu:'list-sabtu',Minggu:'list-minggu'};
+  for(const d in days){ const el = document.getElementById(days[d]); if(el) el.innerHTML = ''; }
+  jadwal.forEach((item)=>{
+    const slot = document.createElement('div');
+    slot.className = 'slot';
+    slot.innerHTML = `<div class="mapel" title="${escapeHtml(item.mapel)}">${item.mapel}</div><div class="jam" title="${escapeHtml(item.jam)}">${item.jam}</div>`;
+    const bucketId = days[item.hari];
+    const bucket = bucketId ? document.getElementById(bucketId) : null;
+    if(bucket) bucket.appendChild(slot);
+  });
+}
+function escapeHtml(s){ if(!s) return ''; return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// ===== tugas =====
+$('#btnTambahTugas').on('click', ()=>{
+  const mapel = $('#mapelInput').val().trim();
+  const level = parseInt($('#levelInput').val());
+  const deadline = $('#deadlineInput').val();
+  const estimasi = parseInt($('#estimasiInput').val()) || 1;
+  if(!mapel){ alert('Masukkan nama mata pelajaran'); return; }
+  const dl = deadline ? new Date(deadline).getTime() : Infinity;
+  const now = Date.now();
+  const daysLeft = dl===Infinity?9999:Math.max(0, Math.ceil((dl-now)/(24*3600*1000)));
+  const prioritas = daysLeft*10 + level;
+  tugas.push({mapel,level,deadline,estimasi,prioritas,selesai:false,created:Date.now()}); save(); renderTugas(); renderCharts();
+});
+$('#btnBersihkanTugas').on('click', ()=>{ if(confirm('Hapus semua tugas?')){ tugas=[]; save(); renderTugas(); renderCharts(); }});
+
+function renderTugas(filter=''){
+  const out = document.getElementById('tugasOutput'); out.innerHTML='';
+  const list = tugas.filter(t => !filter || t.mapel.toLowerCase().includes(filter.toLowerCase())).sort((a,b)=>a.prioritas - b.prioritas);
+  list.forEach((t)=>{
+    const wrap = document.createElement('div'); wrap.className='tugas-item';
+    const left = document.createElement('div'); left.style.maxWidth='70%';
+    left.innerHTML=`<div><strong>${t.mapel}</strong> <div class='text-danger' style='font-size:12px'>${(t.deadline && new Date(t.deadline)<new Date() && !t.selesai)?'<small>Terlewat</small>':''}</div></div><div class='text-muted' style='font-size:13px'>Estimasi: ${t.estimasi} jam • Level: ${t.level}</div>`;
+    const actions = document.createElement('div');
+    const btnS = document.createElement('button'); btnS.className='btn btn-sm btn-primary me-1'; btnS.textContent='Selesai'; btnS.onclick=()=>{ t.selesai=true; save(); renderTugas($('#searchTugas').val()); renderCharts(); };
+    const btnH = document.createElement('button'); btnH.className='btn btn-sm btn-outline-danger'; btnH.textContent='Hapus'; btnH.onclick=()=>{ if(confirm('Hapus tugas?')){ const idx = tugas.indexOf(t); if(idx>-1) tugas.splice(idx,1); save(); renderTugas($('#searchTugas').val()); renderCharts(); }};
+    actions.appendChild(btnS); actions.appendChild(btnH);
+    wrap.appendChild(left); wrap.appendChild(actions); out.appendChild(wrap);
+  });
+}
+
+// ===== auto study plan =====
+$('#btnSimpanRencana').on('click', ()=>{
+  const plan = tugas.filter(t=>!t.selesai).map(t=>`${t.mapel}: ${t.estimasi} jam`);
+  if(plan.length===0){ alert('Tidak ada tugas untuk disimpan'); return; }
+  localStorage.setItem('studyPlan', JSON.stringify(plan)); renderStudyPlan(); alert('Rencana disimpan');
+});
+$('#btnBersihkanRencana').on('click', ()=>{ localStorage.removeItem('studyPlan'); renderStudyPlan(); });
+
+function renderStudyPlan(){ const p=JSON.parse(localStorage.getItem('studyPlan')||'[]'); $('#studyPlan').html(p.map(x=>`<div class="mb-1">• ${x}</div>`).join('')) }
+
+// ===== charts =====
+let pieChart=null, barChart=null;
+function renderCharts(){
+  const now = Date.now();
+  const selesai = tugas.filter(t=>t.selesai).length;
+  const terlambat = tugas.filter(t=>!t.selesai && t.deadline && new Date(t.deadline).getTime() < now).length;
+  const belum = tugas.length - selesai - terlambat;
+  const totalJam = tugas.filter(t=>t.selesai).reduce((a,b)=>a+ (parseInt(b.estimasi)||0),0);
+
+  const pieCtx = document.getElementById('chartTugasPie').getContext('2d');
+  if(pieChart) pieChart.destroy();
+  pieChart = new Chart(pieCtx, {
+    type:'doughnut',
+    data:{labels:['Selesai','Terlambat','Belum'],datasets:[{data:[selesai,terlambat,belum],backgroundColor:['#2DA8F6','#ff4d4f','#cfd4da'],borderWidth:1,borderColor:'#fff'}]},
+    options:{cutout:'18%',plugins:{legend:{display:false}},maintainAspectRatio:false}
+  });
+
+  const legendEl = document.getElementById('progressLegend');
+  legendEl.innerHTML = `<div class="legend-item"><span class="legend-dot" style="background:#2DA8F6"></span> Selesai</div><div class="legend-item"><span class="legend-dot" style="background:#ff4d4f"></span> Terlambat</div><div class="legend-item"><span class="legend-dot" style="background:#cfd4da;border:1px solid #d1d5db"></span> Belum</div>`;
+
+  const barCtx = document.getElementById('chartJamBar').getContext('2d');
+  if(barChart) barChart.destroy();
+  barChart = new Chart(barCtx, {
+    type:'bar',
+    data:{labels:['Total Jam Belajar'],datasets:[{data:[totalJam],backgroundColor:['#BEE8FF'],borderRadius:6,barThickness:18}]},
+    options:{plugins:{legend:{display:false}},scales:{y:{beginAtZero:true, suggestedMax:Math.max(5,totalJam)}},maintainAspectRatio:false}
+  });
+
+  document.getElementById('barLegend').innerHTML = `<div class="legend-item"><span class="legend-dot" style="background:var(--pale-blue);width:24px;height:8px;border-radius:4px"></span> ${totalJam} jam</div>`;
+}
+
+// ===== motivational popup every 4 minutes =====
+const motivasiList = ['Kamu pasti bisa!','Sedikit lagi selesai!','Tetap semangat!','Belajar hari ini untuk masa depan!'];
+setInterval(()=>{ const msg = motivasiList[Math.floor(Math.random()*motivasiList.length)]; $('#motivasi').text(msg).fadeIn(200); setTimeout(()=>$('#motivasi').fadeOut(400),10000); },240000);
+
+// ===== Logo handlers init =====
+(function(){
+  try{
+    const lK = localStorage.getItem('logoKiri');
+    const lKD = localStorage.getItem('logoKanan');
+    if(lK){ document.getElementById('logoKiri').src = lK; document.getElementById('previewLeft').src = lK; }
+    if(lKD){ document.getElementById('logoKanan').src = lKD; }
+  }catch(e){ console.warn('Error loading logos',e); }
+})();
+
+$('#logoKiriInput').on('change', function(e){ const f = this.files && this.files[0]; if(!f) return; const r = new FileReader(); r.onload = ()=>{ document.getElementById('logoKiri').src = r.result; document.getElementById('previewLeft').src = r.result; try{ localStorage.setItem('logoKiri', r.result); }catch(e){console.warn('Cannot save logo',e);} }; r.readAsDataURL(f); });
+$('#logoKananInput').on('change', function(e){ const f = this.files && this.files[0]; if(!f) return; const r = new FileReader(); r.onload = ()=>{ document.getElementById('logoKanan').src = r.result; try{ localStorage.setItem('logoKanan', r.result); }catch(e){console.warn('Cannot save logo',e);} }; r.readAsDataURL(f); });
+
+// ===== Export/Import left =====
+function gatherExportData(){ return {version:'stufe-v3', exportedAt:new Date().toISOString(), jadwal:jadwal, tugas:tugas, studyPlan:JSON.parse(localStorage.getItem('studyPlan')||'[]'), logoKiri:localStorage.getItem('logoKiri')||null, logoKanan:localStorage.getItem('logoKanan')||null}; }
+function exportData(filenamePrefix='stufe-backup'){ try{ const data=gatherExportData(); const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); const stamp=new Date().toISOString().slice(0,10).replace(/-/g,''); a.download=`${filenamePrefix}-${stamp}.json`; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href);}catch(e){alert('Gagal mengekspor data: '+e.message);} }
+$('#btnExportLeft').on('click', ()=>exportData());
+
+let pendingImportFile=null;
+$('#importFileLeft').on('change', function(){ const f=this.files&&this.files[0]; if(!f) return; pendingImportFile=f; $('#confirmModal').css('display','flex'); this.value=''; });
+$('#cancelImport').on('click', ()=>{ pendingImportFile=null; $('#confirmModal').hide(); });
+$('#confirmImport').on('click', ()=>{
+  if(!pendingImportFile){ $('#confirmModal').hide(); return; }
+  const r=new FileReader();
+  r.onload=()=>{ try{ const obj=JSON.parse(r.result); if(!obj||!obj.version){ if(!confirm('File tidak memiliki versi. Tetap impor?')){ $('#confirmModal').hide(); pendingImportFile=null; return; } } if(obj.jadwal && Array.isArray(obj.jadwal)) jadwal = obj.jadwal; if(obj.tugas && Array.isArray(obj.tugas)) tugas = obj.tugas; if(obj.studyPlan) localStorage.setItem('studyPlan', JSON.stringify(obj.studyPlan)); if(obj.logoKiri) localStorage.setItem('logoKiri', obj.logoKiri); if(obj.logoKanan) localStorage.setItem('logoKanan', obj.logoKanan); save(); renderJadwal(); renderTugas($('#searchTugas').val()); renderCharts(); renderStudyPlan(); try{ const lk=localStorage.getItem('logoKiri'); if(lk) document.getElementById('logoKiri').src=lk; const rk=localStorage.getItem('logoKanan'); if(rk) document.getElementById('logoKanan').src=rk;}catch(e){} alert('Impor berhasil. Data telah dimuat.'); }catch(e){ alert('Gagal membaca file: '+e.message);} pendingImportFile=null; $('#confirmModal').hide(); };
+  r.readAsText(pendingImportFile);
+});
+
+// ===== Print (right header) =====
+$('#btnPrint').on('click', ()=>{
+  const w=window.open('','_blank'); const htmlParts=[];
+  htmlParts.push('<html><head><title>Print - Stufe.id</title><style>body{font-family:Arial,Helvetica,sans-serif;padding:18px;color:#000} .day{margin-bottom:8px} .slot{padding:6px;border:1px solid #ddd;margin-bottom:4px;border-radius:6px}</style></head><body>');
+  htmlParts.push('<h2>Jadwal Pelajaran Mingguan</h2>');
+  const daysOrder=['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'];
+  daysOrder.forEach(d=>{ htmlParts.push('<div class="day"><h4>'+d+'</h4>'); const items=(jadwal.filter(j=>j.hari===d)||[]); if(items.length===0) htmlParts.push('<div class="slot"><em>—</em></div>'); items.forEach(it=> htmlParts.push(`<div class="slot"><strong>${it.mapel}</strong><div>${it.jam}</div></div>`)); htmlParts.push('</div>'); });
+  htmlParts.push('<hr><h2>Daftar Tugas / PR</h2>'); if(tugas.length===0) htmlParts.push('<div><em>Tidak ada tugas</em></div>'); tugas.forEach(t=> htmlParts.push(`<div style="padding:8px;border:1px solid #ddd;margin-bottom:8px;border-radius:6px"><strong>${t.mapel}</strong><div>Estimasi: ${t.estimasi} jam • Level: ${t.level}</div><div>Deadline: ${t.deadline||'—'}</div></div>`));
+  htmlParts.push('</body></html>'); w.document.write(htmlParts.join('')); w.document.close(); w.focus(); w.print();
+});
+
+// ===== search tugas, theme toggle, misc =====
+$('#searchTugas').on('input', function(){ renderTugas(this.value); });
+$('#clearSearch').on('click', ()=>{ $('#searchTugas').val(''); renderTugas(''); });
+
+$('#btnTheme').on('click', ()=>{
+  const el=document.documentElement; const cur=el.getAttribute('data-theme')||'';
+  if(cur==='dark'){ el.setAttribute('data-theme',''); localStorage.removeItem('stufe-theme'); $('#btnTheme').text('🌗'); } else { el.setAttribute('data-theme','dark'); localStorage.setItem('stufe-theme','dark'); $('#btnTheme').text('🌞'); }
+});
+(function(){ const t=localStorage.getItem('stufe-theme'); if(t==='dark'){ document.documentElement.setAttribute('data-theme','dark'); $('#btnTheme').text('🌞'); } })();
+
+renderJadwal(); renderTugas(); renderCharts(); renderStudyPlan();
+
+</script>
+
+</body>
+</html>
